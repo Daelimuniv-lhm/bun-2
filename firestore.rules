@@ -1,0 +1,114 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Validation Blueprint for LostItem (synchronized with firebase-blueprint.json)
+    function isValidLostItem(data) {
+      return data.itemName is string
+        && data.itemName.size() >= 1
+        && data.itemName.size() <= 100
+        && data.category is string
+        && data.category.size() >= 1
+        && data.category.size() <= 50
+        && data.foundLocation is string
+        && data.foundLocation.size() >= 1
+        && data.foundLocation.size() <= 120
+        && data.status is string
+        && data.status in ['보관중', '반환 완료']
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (
+          (data.status == '보관중' && !('returnedAt' in data)) ||
+          (data.status == '반환 완료' && 'returnedAt' in data && data.returnedAt is timestamp)
+        );
+    }
+
+    match /lost_items/{itemId} {
+      // Single-document read scoped to owner
+      allow get: if isVerifiedUser()
+        && isValidId(itemId)
+        && existing().ownerId == request.auth.uid;
+
+      // Query-enforced list scoped to owner
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      // Create: strict schema, initial '보관중' state, server timestamps, owner integrity
+      allow create: if isVerifiedUser()
+        && isValidId(itemId)
+        && incoming().keys().hasAll([
+          'itemName',
+          'category',
+          'foundLocation',
+          'status',
+          'ownerId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'itemName',
+          'category',
+          'foundLocation',
+          'status',
+          'ownerId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidLostItem(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == '보관중'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Update: action-based transition ('보관중' -> '반환 완료') with terminal state locking
+      allow update: if isVerifiedUser()
+        && isValidId(itemId)
+        && isValidLostItem(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && existing().status == '보관중'
+        && incoming().status == '반환 완료'
+        && incoming().updatedAt == request.time
+        && incoming().returnedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'updatedAt',
+          'returnedAt'
+        ]);
+
+      // Delete: owner only
+      allow delete: if isVerifiedUser()
+        && isValidId(itemId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

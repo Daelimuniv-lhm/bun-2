@@ -1,0 +1,73 @@
+{
+  "entities": {
+    "LostItem": {
+      "title": "LostItem",
+      "description": "등록된 분실물 정보와 보관/반환 상태 기록",
+      "type": "object",
+      "properties": {
+        "itemName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "분실물 물품명"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "분실물 분류"
+        },
+        "foundLocation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "습득 및 발견 장소"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["보관중", "반환 완료"],
+          "description": "분실물 처리 상태"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "등록자 Firebase Auth UID"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "등록 서버 타임스탬프"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "수정 서버 타임스탬프"
+        },
+        "returnedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "반환 완료 처리 서버 타임스탬프"
+        }
+      },
+      "required": [
+        "itemName",
+        "category",
+        "foundLocation",
+        "status",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/lost_items/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/LostItem"
+      },
+      "description": "사용자별 분실물 보관 및 반환 완료 내역 컬렉션"
+    }
+  }
+}

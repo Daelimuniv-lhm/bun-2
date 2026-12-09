@@ -1,0 +1,6 @@
+{
+  "name": "분실물 보관·기한 관리 대장",
+  "description": "분실물 등록, 보관중/반환 완료 상태 관리(Firebase Firestore) 및 습득일 기준 보관 기한 계산을 제공하는 단일 HTML 웹 애플리케이션",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
